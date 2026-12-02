@@ -1,3 +1,5 @@
+import MatNext from "@/components/MatNext";
+import QueueRefresh from "@/components/QueueRefresh";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth/session";
 import Link from "next/link";
@@ -16,7 +18,7 @@ export default async function RefereePage() {
   const ready = await prisma.match.findMany({
     where: { ...where, status: { not: "COMPLETED" }, slotAAthleteId: { not: null }, slotBAthleteId: { not: null } },
     include: { category: { include: { event: true } } },
-    orderBy: [{ matNumber: "asc" }, { roundNumber: "asc" }],
+    orderBy: [{ matNumber: "asc" }, { orderOnMat: "asc" }, { roundNumber: "asc" }],
   });
 
   // группируем по категории
@@ -49,6 +51,8 @@ export default async function RefereePage() {
           </div>
         )}
 
+        <QueueRefresh />
+        {[...new Map(ready.filter(m => m.matNumber != null).map(m => [`${m.category.eventId}:${m.matNumber}`, { eventId: m.category.eventId, matNumber: m.matNumber! }])).entries()].map(([key, mat]) => <MatNext key={key} {...mat} />)}
         <h2 className="mt-8 mb-2 text-sm font-bold uppercase tracking-[0.25em] text-[#e3863d]">Готовы к вводу</h2>
         {cats.length === 0 ? (
           <div className="rounded-lg border border-white/10 bg-white/5 p-6 text-[#cec8bc]">

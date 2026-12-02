@@ -1,3 +1,5 @@
+import MatNext from "@/components/MatNext";
+import QueueRefresh from "@/components/QueueRefresh";
 import { prisma } from "@/lib/prisma";
 import CompletedBoutForm from "./CompletedBoutForm";
 import { getCurrentUser, hasRole } from "@/lib/auth/session";
@@ -48,6 +50,8 @@ export default async function JudgePage({ params }: { params: Promise<{ category
   return (
     <main className="mx-auto max-w-2xl p-6">
       <Link href={`/category/${category.slug ?? catId}`} className="text-sm text-blue-600">← сетка</Link>
+      <QueueRefresh />
+      {category.matNumber != null && <MatNext eventId={category.eventId} matNumber={category.matNumber} />}
       <h1 className="text-xl font-bold mt-2">Судейский пульт</h1>
       <p className="text-sm text-gray-500 mb-4">{category.ageGroupLabel} · {category.discipline} · схватка {category.boutSeconds}s</p>
 

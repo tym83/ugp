@@ -1,3 +1,4 @@
+import { queueTexts } from "@/lib/matQueue/texts";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole, seesFinance } from "@/lib/auth/session";
 import { levelLabel } from "@/lib/domain/levelLabel";
@@ -119,6 +120,7 @@ export default async function OrganizerConsole({ params }: { params: Promise<{ e
           <p className="oc-muted">Статус: {event.status}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/organizer/${event.slug ?? eventId}/queue`} className="oc-btn">{queueTexts.title}</Link>
           <Link href="/organizer/help" className="oc-btn">Инструкция</Link>
           <Link href={`/standings/${eventId}`} className="oc-btn">Командный зачёт →</Link>
           <a href={`/organizer/${event.slug ?? eventId}/offline`} className="oc-btn">Сетки без интернета →</a>
