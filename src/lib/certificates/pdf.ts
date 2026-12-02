@@ -12,7 +12,6 @@ export type CertificateEvent = { name: string; date: Date; venue: string };
 export const LAYOUT = {
   width: PageSizes.A4[1], height: PageSizes.A4[0],
   margin: 24, frame: 5, textWidth: 720,
-  logo: { x: 48, y: 453, width: 145, height: 79 },
   titleY: 476, titleSize: 43,
   eventY: 435, eventSize: 22,
   placeY: 337, placeSize: 78, placeLabelY: 312,
@@ -27,13 +26,12 @@ export async function generateCertificates(event: CertificateEvent, entries: Cer
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const asset = (relative: string) => readFile(path.join(process.cwd(), "public", relative));
-  const [headingBytes, bodyBytes, logoBytes, frameBytes] = await Promise.all([
+  const [headingBytes, bodyBytes, frameBytes] = await Promise.all([
     asset("fonts/certificates/RussoOne-Regular.ttf"), asset("fonts/certificates/Lato-Regular.ttf"),
-    asset("brand/logo-cover.png"), asset("brand/concrete-dark.jpg"),
+    asset("brand/concrete-dark.jpg"),
   ]);
   const heading = await doc.embedFont(headingBytes, { subset: true });
   const body = await doc.embedFont(bodyBytes, { subset: true });
-  const logo = await doc.embedPng(logoBytes);
   const frame = await doc.embedJpg(frameBytes);
   doc.setTitle(`${t.title} — ${event.name}`);
   doc.setAuthor("Underground Grappling");
@@ -48,8 +46,7 @@ export async function generateCertificates(event: CertificateEvent, entries: Cer
     // Only the thin perimeter receives dark ink; the central area remains white.
     page.drawImage(frame, { x: l.margin, y: l.margin, width: l.width - 2 * l.margin, height: l.height - 2 * l.margin });
     page.drawRectangle({ x: l.margin + l.frame, y: l.margin + l.frame, width: l.width - 2 * (l.margin + l.frame), height: l.height - 2 * (l.margin + l.frame), color: rgb(1, 1, 1) });
-    page.drawImage(logo, l.logo);
-    center(t.title, l.titleY, l.titleSize, heading, 500, 515);
+    center(t.title, l.titleY, l.titleSize, heading);
     center(event.name, l.eventY, l.eventSize, heading);
     center(String(entry.place), l.placeY, l.placeSize, heading);
     center(t.place, l.placeLabelY, 16, heading);
