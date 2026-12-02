@@ -41,7 +41,7 @@ export function toSnap(b: Bracket): SnapMatch[] {
   return ms;
 }
 
-const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, clubId: `c${i}` }));
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, clubId: `c${i}`, seed: i + 1 }));
 
 function category(n: number, type: "SINGLE_ELIM" | "ROUND_ROBIN" = "SINGLE_ELIM"): SnapCategory {
   const ps = people(n);

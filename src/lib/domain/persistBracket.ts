@@ -1,3 +1,5 @@
+import { lockCategoryQueue, recomputeCategoryQueue } from "./persistMatQueue";
+import { emitMatQueueEvents, type MatQueueEvent } from "./matQueue";
 import { prisma } from "@/lib/prisma";
 import { IN_BRACKET } from "./bracketStatus";
 import type { Prisma } from "@prisma/client";
@@ -24,10 +26,10 @@ export async function buildBracketForCategory(categoryId: string, opts: { force?
     orderBy: { seed: "asc" },
   });
 
-  const participants: Participant[] = regs.map((r, i) => ({
+  const participants: Participant[] = regs.map((r) => ({
     id: r.athleteId,
     clubId: r.athlete.clubId,
-    seed: r.seed ?? i + 1,
+    seed: r.seed ?? undefined,
   }));
 
   const bracketType = bracketTypeForEntrants(participants.length);
@@ -40,7 +42,9 @@ export async function buildBracketForCategory(categoryId: string, opts: { force?
         )
       : null;
 
+  const queueEvents: MatQueueEvent[] = [];
   await prisma.$transaction(async (tx) => {
+    await lockCategoryQueue(tx, categoryId);
     // очистить прошлую сетку
     await tx.result.deleteMany({ where: { match: { categoryId } } });
     await tx.match.deleteMany({ where: { categoryId } });
@@ -50,6 +54,7 @@ export async function buildBracketForCategory(categoryId: string, opts: { force?
         where: { id: categoryId },
         data: { bracketType, placesOverride: null, status: "GENERATED", bracketVersion: { increment: 1 }, frozenAt: new Date() },
       });
+      queueEvents.push(...await recomputeCategoryQueue(tx, categoryId));
       return;
     }
 
@@ -94,7 +99,9 @@ export async function buildBracketForCategory(categoryId: string, opts: { force?
       where: { id: categoryId },
       data: { bracketType, placesOverride: null, status: "GENERATED", bracketVersion: { increment: 1 } },
     });
-  });
+    queueEvents.push(...await recomputeCategoryQueue(tx, categoryId));
+  }, { timeout: 30000 });
+  await emitMatQueueEvents(queueEvents);
 
   return { matches: bracket?.matches.length ?? 0, participants: participants.length, size: bracket?.size ?? 0 };
 }

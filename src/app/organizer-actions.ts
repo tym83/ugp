@@ -5,8 +5,9 @@ import { requireRole, requireEventRole, seesFinance } from "@/lib/auth/session";
 import { weightFits, eligibleCategories, type Cat, type AthleteInfo } from "@/lib/domain/eligibility";
 import { canMerge, type MergeCat } from "@/lib/domain/merge";
 import { canTransition } from "@/lib/data/preset";
+import { seedPositions } from "../lib/domain/bracket";
 import { buildBracketForCategory } from "@/lib/domain/persistBracket";
-import { selectTier, priceEntry, type Tier } from "@/lib/domain/pricing";
+import { selectTier, type Tier } from "@/lib/domain/pricing";
 import { appendAudit } from "@/lib/domain/audit";
 import { categoryLabel } from "@/lib/domain/snapshot";
 import { IN_BRACKET } from "@/lib/domain/bracketStatus";
@@ -313,21 +314,21 @@ export async function swapSeeds(
   ]);
   if (!r1 || !r2) return { ok: false, msg: "Регистрация не найдена" };
 
-  // Если seed не проставлен — берём текущий порядок (индекс) как базовый посев.
   const ordered = await prisma.registration.findMany({
     where: { categoryId, status: { in: IN_BRACKET } },
     orderBy: { seed: "asc" },
   });
+  const actualSeeds = await currentBracketSeeds(categoryId);
   const seedOf = (id: string) => {
-    const reg = ordered.find((x) => x.id === id)!;
-    return reg.seed ?? ordered.indexOf(reg) + 1;
+    const reg = ordered.find(x => x.id === id)!;
+    return actualSeeds.get(reg.athleteId) ?? reg.seed ?? ordered.indexOf(reg) + 1;
   };
-  const s1 = seedOf(r1.id);
-  const s2 = seedOf(r2.id);
-
+  const s1 = seedOf(r1.id), s2 = seedOf(r2.id);
+  // A manual swap freezes the visible draw; unrelated athletes must not be reshuffled.
   await prisma.$transaction(async (tx) => {
-    await tx.registration.update({ where: { id: r1.id }, data: { seed: s2 } });
-    await tx.registration.update({ where: { id: r2.id }, data: { seed: s1 } });
+    for (const reg of ordered) await tx.registration.update({
+      where: { id: reg.id }, data: { seed: reg.id === r1.id ? s2 : reg.id === r2.id ? s1 : seedOf(reg.id) },
+    });
   });
   await buildBracketForCategory(categoryId, { force: true });
 
@@ -351,6 +352,8 @@ export async function moveAthleteSeed(
     where: { categoryId, status: { in: IN_BRACKET } },
     orderBy: { seed: "asc" },
   });
+  const actualSeeds = await currentBracketSeeds(categoryId);
+  ordered.sort((a, b) => (actualSeeds.get(a.athleteId) ?? a.seed ?? Infinity) - (actualSeeds.get(b.athleteId) ?? b.seed ?? Infinity));
   const target = ordered.find((r) => r.athleteId === athleteId);
   if (!target) return { ok: false, msg: "Регистрация не найдена" };
 
@@ -368,6 +371,18 @@ export async function moveAthleteSeed(
 
   revalidatePath(`/category/${categoryId}`);
   return { ok: true, msg: "Посев изменён, сетка пересобрана" };
+}
+
+/** Recover standard seed numbers from the actual draw, including random unseeded placements. */
+async function currentBracketSeeds(categoryId: string): Promise<Map<string, number>> {
+  const first = await prisma.match.findMany({ where: { categoryId, roundNumber: 1, isBronzeMatch: false, isRoundRobin: false }, orderBy: { positionInRound: "asc" } });
+  const positions = seedPositions(first.length * 2);
+  const seeds = new Map<string, number>();
+  for (const m of first) {
+    if (m.slotAAthleteId) seeds.set(m.slotAAthleteId, positions[m.positionInRound * 2]);
+    if (m.slotBAthleteId) seeds.set(m.slotBAthleteId, positions[m.positionInRound * 2 + 1]);
+  }
+  return seeds;
 }
 
 export type SeedRow = { athleteId: string; fullName: string; clubId: string | null; clubName: string | null; seed: number };
@@ -390,12 +405,13 @@ export async function findBracketConflicts(
     include: { athlete: { include: { club: true } } },
     orderBy: { seed: "asc" },
   });
+  const actualSeeds = await currentBracketSeeds(categoryId);
   const seeds: SeedRow[] = regs.map((r, i) => ({
     athleteId: r.athleteId,
     fullName: r.athlete.fullName,
     clubId: r.athlete.clubId,
     clubName: r.athlete.club?.name ?? null,
-    seed: r.seed ?? i + 1,
+    seed: actualSeeds.get(r.athleteId) ?? r.seed ?? i + 1,
   }));
   const byAthlete = new Map(seeds.map((s) => [s.athleteId, s]));
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { queueTexts } from "@/lib/matQueue/texts";
+
 import RoundRobinStandings from "@/components/RoundRobinStandings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { correctResultAction } from "@/app/actions";
@@ -292,6 +294,17 @@ export default function OfflineConsole({ eventId, eventName }: { eventId: string
         </p>
       )}
 
+      {view && categories.some(c => c.matches.some(m => m.orderOnMat != null)) && <section className="my-4 rounded border p-3">
+        <h2 className="font-semibold">{queueTexts.offlineQueue}</h2>
+        <p className="text-sm text-gray-500">{queueTexts.offlineHint}</p>
+        {[...new Set(categories.flatMap(c => c.matches.map(m => m.mat)).filter((mat): mat is number => mat != null))].sort((a, b) => a - b).map(mat => <div key={mat} className="mt-2">
+          <h3>{queueTexts.mat} {mat}</h3>
+          <ol className="space-y-1">{categories.flatMap(c => c.matches.filter(m => m.mat === mat && m.status !== "COMPLETED" && m.orderOnMat != null).map(m => ({ c, m })))
+            .sort((a, b) => a.m.orderOnMat! - b.m.orderOnMat!).slice(0, 3).map(({ c, m }) => <li key={m.id}>
+              <button className="text-left text-blue-700" onClick={() => setCatId(c.id)}>{c.athletes[m.a ?? ""]?.name ?? queueTexts.unknown} — {c.athletes[m.b ?? ""]?.name ?? queueTexts.unknown} · {c.label}</button>
+            </li>)}</ol>
+        </div>)}
+      </section>}
       {view && (
         <div className="grid gap-4 md:grid-cols-[18rem_1fr]">
           <aside className="space-y-2">

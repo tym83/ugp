@@ -80,6 +80,9 @@ model Event {
   date                 DateTime
   disciplines          String   @default("gi,nogi")
   matsCount            Int      @default(3)
+  queueRestBouts       Int?
+  queueGroupMedals     Boolean?
+  queueRevision        Int?
   timings              String?
   registrationOpensAt  DateTime?
   registrationClosesAt DateTime?
@@ -133,6 +136,7 @@ model Category {
   bracketType     String   @default("SINGLE_ELIM")
   bronzeMode      String   @default("SINGLE_MATCH_3RD")
   matNumber       Int?     // ковёр категории; проставляется во все её схватки
+  matPinned       Boolean? // null preserves existing manual mat assignments
   boutSeconds     Int      @default(300)
   isAbsolute      Boolean  @default(false)
   minParticipants Int      @default(3)
@@ -246,6 +250,7 @@ model Mat {
   event   Event   @relation(fields: [eventId], references: [id])
   eventId String
   number  Int
+  queueSecondMatchId String?
   matches Match[]
 
   @@index([eventId])
@@ -262,6 +267,7 @@ model Match {
   mat              Mat?     @relation(fields: [matId], references: [id])
   matId            String?
   matNumber        Int?
+  queuePriority    Int?
   orderOnMat       Int?
   scheduledAt      DateTime?
   startedAt        DateTime?

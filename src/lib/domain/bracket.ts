@@ -1,3 +1,5 @@
+import { seedingTexts } from "../seeding/texts";
+
 // Генерация турнирных сеток: single-elimination (+ матч за 3-е место), round-robin.
 // Чистые функции над абстрактными участниками — покрыто юнит-тестами.
 // Слой API превращает MatchSpec[] в строки БД (Match), связывая slot*FromMatchId.
@@ -48,38 +50,92 @@ export function seedPositions(size: number): number[] {
   return pols;
 }
 
-/** Развод одноклубников: best-effort перестановка порядка так, чтобы соседние по сетке
- * (играющие в 1 круге) были из разных клубов, где возможно. Не гарантирует при переизбытке клуба. */
+/** Recursively balance each club across halves, quarters and smaller subtrees.
+ * Fixed seeds and BYEs are immutable constraints. Unseeded ties retain shuffled order. */
 export function separateClubs(seeded: (Participant | null)[]): (Participant | null)[] {
-  const arr = seeded.slice();
-  const size = arr.length;
-  // проходим по парам 1 круга (0-1, 2-3, ...) и, если конфликт клуба, ищем своп с дальней парой
-  for (let i = 0; i < size; i += 2) {
-    const a = arr[i], b = arr[i + 1];
-    if (a && b && a.clubId && a.clubId === b.clubId) {
-      // ищем кандидата на своп для позиции i+1 из другой пары, где нет конфликта
-      for (let j = size - 1; j > i + 1; j--) {
-        const cand = arr[j];
-        const partnerIdx = j % 2 === 0 ? j + 1 : j - 1;
-        const partner = arr[partnerIdx];
-        if (!cand) continue;
-        const noNewConflictHere = !cand.clubId || cand.clubId !== a.clubId;
-        const noNewConflictThere = !partner || !b.clubId || partner.clubId !== b.clubId;
-        if (noNewConflictHere && noNewConflictThere) {
-          arr[i + 1] = cand;
-          arr[j] = b;
-          break;
-        }
-      }
+  const result = seeded.slice();
+  const fixed = new Map<string, number>();
+  seeded.forEach((p, i) => { if (p?.seed !== undefined) fixed.set(p.id, i); });
+  function split(people: Participant[], start: number, width: number) {
+    if (width === 1) { if (people.length) result[start] = people[0]; return; }
+    const mid = start + width / 2;
+    const capacity = seeded.slice(start, mid).filter(Boolean).length;
+    const groups = new Map<string, Participant[]>();
+    for (const p of people) {
+      const key = p.clubId ? `club:${p.clubId}` : `athlete:${p.id}`;
+      groups.set(key, [...(groups.get(key) ?? []), p]);
     }
+    const buckets = [...groups.values()].map(group => {
+      const left = group.filter(p => fixed.has(p.id) && fixed.get(p.id)! < mid);
+      const right = group.filter(p => fixed.has(p.id) && fixed.get(p.id)! >= mid);
+      const free = group.filter(p => !fixed.has(p.id));
+      return { group, left, right, free, count: left.length };
+    });
+    let remaining = capacity - buckets.reduce((sum, b) => sum + b.count, 0);
+    while (remaining-- > 0) {
+      const candidate = buckets.filter(b => b.count < b.group.length - b.right.length)
+        .sort((a, b) => (2 * a.count - a.group.length) - (2 * b.count - b.group.length))[0];
+      candidate.count++;
+    }
+    const left: Participant[] = [], right: Participant[] = [];
+    for (const b of buckets) {
+      const take = b.count - b.left.length;
+      left.push(...b.left, ...b.free.slice(0, take));
+      right.push(...b.right, ...b.free.slice(take));
+    }
+    split(left, start, width / 2);
+    split(right, mid, width / 2);
   }
-  return arr;
+  if (seeded.length > 1) split(seeded.filter((p): p is Participant => !!p), 0, seeded.length);
+  return result;
+}
+
+export function dominantClubs(participants: Participant[]): string[] {
+  const counts = new Map<string, number>();
+  for (const p of participants) if (p.clubId) counts.set(p.clubId, (counts.get(p.clubId) ?? 0) + 1);
+  return [...counts].filter(([, count]) => count > participants.length / 2 && count > 1).map(([id]) => id);
+}
+
+export type SeedingOptions = {
+  bronzeMode?: "SINGLE_MATCH_3RD" | "TWO_BRONZE" | "NONE";
+  separateClubs?: boolean;
+  rng?: () => number;
+};
+
+function seedSlots(participants: Participant[], size: number, rng: () => number): (Participant | null)[] {
+  const positions = seedPositions(size);
+  const slots: (Participant | null)[] = Array(size).fill(null);
+  const unseeded = participants.filter(p => p.seed === undefined);
+  for (let i = unseeded.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [unseeded[i], unseeded[j]] = [unseeded[j], unseeded[i]];
+  }
+  for (const p of participants.filter(p => p.seed !== undefined)) {
+    if (!Number.isInteger(p.seed) || p.seed! < 1 || p.seed! > size) throw new Error(seedingTexts.invalidSeed);
+    const index = positions.indexOf(p.seed!);
+    if (slots[index]) throw new Error(seedingTexts.duplicateSeed);
+    slots[index] = p;
+  }
+  const emptyPairs = Array.from({ length: size / 2 }, (_, i) => i * 2).filter(i => !slots[i] && !slots[i + 1]).length;
+  if (unseeded.length < emptyPairs) throw new Error(seedingTexts.incompatibleSeeds);
+  const byes = new Set<number>();
+  const candidates = [...participants.filter(p => p.seed !== undefined).sort((a, b) => a.seed! - b.seed!)
+    .map(p => positions.indexOf(p.seed!) ^ 1), ...positions.map((_, i) => positions.indexOf(i + 1) ^ 1)];
+  for (const index of candidates) {
+    if (byes.size === size - participants.length) break;
+    if (!slots[index] && !byes.has(index ^ 1)) byes.add(index);
+  }
+  for (const seed of positions.map((_, i) => i + 1)) {
+    const index = positions.indexOf(seed);
+    if (!slots[index] && !byes.has(index)) slots[index] = unseeded.shift()!;
+  }
+  return slots;
 }
 
 /** Генерация single-elimination с BYE и (опц.) матчем за 3-е место. */
 export function generateSingleElim(
   participants: Participant[],
-  opts: { bronzeMode?: "SINGLE_MATCH_3RD" | "TWO_BRONZE" | "NONE"; separateClubs?: boolean } = {}
+  opts: SeedingOptions = {}
 ): Bracket {
   const bronzeMode = opts.bronzeMode ?? "SINGLE_MATCH_3RD";
   const n = participants.length;
@@ -88,15 +144,7 @@ export function generateSingleElim(
     return { type: "SINGLE_ELIM", size: nextPow2(Math.max(n, 1)), matches: [], seededOrder: participants.map((p) => p.id) };
   }
   const size = nextPow2(n);
-  // сортируем по seed (если задан), иначе по исходному порядку
-  const ordered = participants
-    .map((p, i) => ({ p, seed: p.seed ?? i + 1 }))
-    .sort((x, y) => x.seed - y.seed)
-    .map((x) => x.p);
-
-  // расставляем по позициям сетки согласно seedPositions
-  const posOrder = seedPositions(size); // seed-номер на каждой позиции
-  let slots: (Participant | null)[] = posOrder.map((seedNum) => ordered[seedNum - 1] ?? null);
+  let slots = seedSlots(participants, size, opts.rng ?? Math.random);
 
   if (opts.separateClubs !== false) slots = separateClubs(slots);
 
@@ -148,7 +196,22 @@ export function generateSingleElim(
 /** Круговая система (round-robin) — все пары, метод круга по турам. */
 export function generateRoundRobin(participants: Participant[]): Bracket {
   const ids = participants.map((p) => p.id);
+  const pairs: string[][] = [];
+  const remaining = participants.slice();
+  for (let i = 0; i < remaining.length; i++) {
+    const p = remaining[i];
+    const j = remaining.findIndex((q, j) => j > i && !!p.clubId && p.clubId === q.clubId);
+    if (j >= 0) { pairs.push([p.id, remaining[j].id]); remaining.splice(j, 1); remaining.splice(i--, 1); }
+  }
   const arr = ids.slice();
+  if (pairs.length) {
+    const size = ids.length + ids.length % 2;
+    const circle = Array<string>(size).fill("__BYE__");
+    pairs.forEach(([a, b], i) => { circle[i] = a; circle[size - 1 - i] = b; });
+    let cursor = pairs.length;
+    for (const p of remaining) circle[cursor++] = p.id;
+    arr.splice(0, arr.length, ...circle);
+  }
   const bye = arr.length % 2 !== 0;
   if (bye) arr.push("__BYE__");
   const nn = arr.length;
@@ -177,7 +240,7 @@ export function generateRoundRobin(participants: Participant[]): Bracket {
 export function generateBracket(
   participants: Participant[],
   type: "SINGLE_ELIM" | "ROUND_ROBIN",
-  opts?: { bronzeMode?: "SINGLE_MATCH_3RD" | "TWO_BRONZE" | "NONE"; separateClubs?: boolean }
+  opts?: SeedingOptions
 ): Bracket {
   return type === "ROUND_ROBIN" ? generateRoundRobin(participants) : generateSingleElim(participants, opts);
 }
