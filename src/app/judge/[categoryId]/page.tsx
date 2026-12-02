@@ -1,6 +1,5 @@
 import MatNext from "@/components/MatNext";
 import QueueRefresh from "@/components/QueueRefresh";
-import CallButton from "@/components/telegram/CallButton";
 import { prisma } from "@/lib/prisma";
 import CompletedBoutForm from "./CompletedBoutForm";
 import { getCurrentUser, hasRole } from "@/lib/auth/session";
@@ -64,7 +63,6 @@ export default async function JudgePage({ params }: { params: Promise<{ category
       <div className="space-y-4">
         {ready.map((m) => (
           <div key={m.id}>
-          <CallButton matchId={m.id} called={m.status === "RUNNING"} disabled={m.matNumber == null} />
           <BoutForm
             matchId={m.id}
             categoryId={catId}

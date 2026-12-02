@@ -1,6 +1,7 @@
+import { emitMatQueueEvents } from "../matQueue/events";
 import { queueTexts } from "../matQueue/texts";
 import { lockCategoryQueue, recomputeCategoryQueue } from "./persistMatQueue";
-import { emitMatQueueEvents, type MatQueueEvent } from "./matQueue";
+import { type MatQueueEvent } from "./matQueue";
 import { scheduleNotifications } from "../telegram/schedule";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";

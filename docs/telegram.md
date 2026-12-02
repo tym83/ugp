@@ -29,13 +29,14 @@ Links appear in `/me`, participant editing, coach rows, and public category part
 
 ## Tournament integration
 
-The original tournament flow stored results but had no start/call mutation; `orderOnMat` existed but was not populated. This feature adds an explicit call button to the judge page and the organizer offline console:
+The [mat queue](mat-queue.md) is the single source of truth for call actions and readiness. Enable it from `/organizer/<event>/queue`. Telegram has no separate call endpoint or call buttons in judge/offline views.
 
-- `/api/matches/call` validates event/mat membership, requires two filled slots and an assigned mat, and transitions `PENDING` to the existing `RUNNING` status. The transaction checks that the event's mat has no running bout, updates the version, and writes an audit record. Repeated calls are idempotent.
-- A call schedules a `CALLED` notice. The second **pending playable** bout gets `READY`; the running bout is excluded. Explicit `orderOnMat` values establish a cross-category queue within the event and mat. Without explicit order, the fallback is **only the called category**, sorted by bronze flag, round and position, matching its bracket display. This is a suggested order, not a prediction across categories.
-- Successful `submitResult` commits schedule `RESULT` for both athletes, then reevaluate readiness and category completion. This is shared by judge actions and `/api/result`, including the offline outbox. Advancement happens before notification selection, so the result can include the next known bout and opponent.
+- The queue's organizer action validates authorization, revision, head position, dependencies, athlete availability and rest before marking a bout `RUNNING`. Telegram does not mutate bout status.
+- Server mutations dispatch committed queue events through `src/lib/matQueue/events.ts`, which registers the Telegram subscriber once alongside the domain event bus. The subscriber schedules delivery with Next.js `after()`. Bracket builds, queue changes, result submission/correction/undo all use this dispatcher.
+- `second` schedules `READY` for that exact bout; `called` schedules `CALLED`. Second means the second unfinished bout in the queue, counting a running bout as first. There is no Telegram-specific sorting or category fallback. Both athlete slots must be resolved to notify; unresolved events are skipped, without an automatic retry when slots later fill.
+- Successful `submitResult` commits still schedule `RESULT` for both athletes and category completion checks. This shared path covers judge actions and `/api/result`, including offline outbox sync. Advancement happens before notification selection, so the result can include the next known bout and opponent.
 - A category finishes when all bracket matches are completed, including bronze. `PLACE` uses the existing placement calculation; unresolved round-robin ties wait for the manual places action. Non-medal athletes receive a category-finished message without an invented numeric place.
-- Changing a category's mat reevaluates its running bout's queue. Corrections do not resend an already logged kind; notifications are not a replacement for the current public bracket.
+- Before sending, readiness checks the persisted `Mat.queueSecondMatchId`, current mat and participants; calls check that the bout is still running. Corrections do not resend an already logged kind. All Telegram Russian wording remains in `src/lib/telegram/texts.ts`.
 
 **Calls require connectivity and are never queued offline.** Results entered offline produce notifications only after successful server sync. Readiness/call notifications are checked again just before sending to suppress stale states during backlog sync. No calls are inferred from recorded results.
 
@@ -54,11 +55,11 @@ Webhook commands are committed before acknowledgement. Persistence failures retu
 1. Use a separate test bot and test database. Apply the additive schema, set the three variables and run the app.
 2. Make the test app accessible over HTTPS and register its webhook with the script above.
 3. Open an athlete link from `/me` or a public category. Repeat from another Telegram account; test `/list`, duplicate `/start`, and `/stop`.
-4. Create a category with at least three playable pairs, assign a mat, and subscribe to athletes in its first and third pairs. Call the first bout in the judge/organizer console: its athletes receive the call, the third pair receives readiness (second pending pair).
+4. Create categories with playable pairs, subscribe to athletes, then calculate the mat queue in the organizer queue page. The second pair receives readiness (including across categories). Call the first bout there: its athletes receive the call, and it still counts as first until completed.
 5. Record a result: check win/loss and next-bout messages. Finish the category and verify places, including a bronze match and a tied round robin resolved manually.
 6. Record offline results, reconnect, and verify messages appear only after sync. Repeated sync/call requests must not duplicate notices. Disconnect before a call: it must fail visibly and not be replayed later.
 7. Disable the token and repeat normal judge/result operations; no Telegram requests or subscription UI should appear.
 
-Automated coverage under `src/lib/telegram/*.test.ts` includes tokens and webhook secrets, command scope/replay, call authorization/transitions, queue selection and BYEs, final places/ties, formatting, concurrent dedup, missing configuration, 429 delays, stale subscriptions, and delivery isolation. Unit tests use mocked persistence/network; no real Telegram messages are sent.
+Automated coverage under `src/lib/telegram/*.test.ts` includes tokens and webhook secrets, command scope/replay, queue hook dispatch, persisted second-position checks, unresolved slots, final places/ties, formatting, concurrent dedup, missing configuration, 429 delays, stale subscriptions, and delivery isolation. Unit tests use mocked persistence/network; no real Telegram messages are sent.
 
 Reference: [Telegram deep links](https://core.telegram.org/bots/features#deep-linking), [setWebhook](https://core.telegram.org/bots/api#setwebhook), [rate limits](https://core.telegram.org/bots/faq#my-bot-is-hitting-limits-how-do-i-avoid-this).

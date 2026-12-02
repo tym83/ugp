@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { scheduleNotifications } from "../lib/telegram/schedule";
 import { prisma } from "@/lib/prisma";
 import { requireRole, requireEventRole, seesFinance } from "@/lib/auth/session";
 import { weightFits, eligibleCategories, type Cat, type AthleteInfo } from "@/lib/domain/eligibility";
@@ -774,7 +773,6 @@ export async function setCategoryMat(categoryId: string, mat: number | null): Pr
     prisma.category.update({ where: { id: categoryId }, data: { matNumber: mat } }),
     prisma.match.updateMany({ where: { categoryId }, data: { matNumber: mat } }),
   ]);
-  scheduleNotifications(categoryId);
   revalidatePath(`/organizer/${category.eventId}`);
   revalidatePath(`/category/${categoryId}`);
   return { ok: true, msg: mat ? `Ковёр ${mat}` : "Ковёр снят" };

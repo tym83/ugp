@@ -5,6 +5,7 @@ import { sendMessage, TelegramError } from "./api";
 import { deliverOnce, type DeliveryStore } from "./delivery";
 import { formatMessage } from "./format";
 import { finalPlaces, selectNotices, type Bout } from "./selection";
+import type { MatQueueEvent } from "../domain/matQueue";
 import { texts } from "./texts";
 
 const store: DeliveryStore = {
@@ -20,7 +21,14 @@ const store: DeliveryStore = {
   },
 };
 
-export async function notifyCategory(categoryId: string, matchId?: string, event: "call" | "result" | "queue" = "queue") {
+export async function notifyQueueEvent(event: MatQueueEvent) {
+  if (!process.env.TELEGRAM_BOT_TOKEN) return;
+  const match = await prisma.match.findUnique({ where: { id: event.matchId }, include: { category: true } });
+  if (!match || match.category.eventId !== event.eventId || match.matNumber !== event.matNumber) return;
+  await notifyCategory(match.categoryId, match.id, event.type);
+}
+
+export async function notifyCategory(categoryId: string, matchId?: string, event: "called" | "second" | "result" | "places" = "places") {
   if (!process.env.TELEGRAM_BOT_TOKEN) return;
   const category = await prisma.category.findUnique({ where: { id: categoryId }, include: { event: true } });
   if (!category) return;
@@ -28,10 +36,10 @@ export async function notifyCategory(categoryId: string, matchId?: string, event
     where: { category: { eventId: category.eventId, mergedIntoId: null } }, include: { category: true, result: true },
   });
   const own = matches.filter(m => m.categoryId === categoryId);
-  const anchor = matchId ? own.find(m => m.id === matchId) : own.find(m => m.status === "RUNNING");
-  const notices: { matchId: string; kind: "READY" | "CALLED" | "RESULT" | "PLACE"; athleteIds: string[] }[] = anchor ? selectNotices(matches, anchor, event) : [];
+  const anchor = matchId ? own.find(m => m.id === matchId) : undefined;
+  const notices: { matchId: string; kind: "READY" | "CALLED" | "RESULT" | "PLACE"; athleteIds: string[] }[] = anchor && event !== "places" ? selectNotices(anchor, event) : [];
   const places = finalPlaces(category, own.map(m => ({ ...m, winType: m.result?.winType })));
-  if (places) {
+  if (places && (event === "result" || event === "places")) {
     const ids = [...new Set(own.flatMap(m => [m.slotAAthleteId, m.slotBAthleteId]).filter((id): id is string => !!id))];
     const finalKey = [...own].sort((a, b) => a.id.localeCompare(b.id)).at(-1)!.id;
     notices.push({ matchId: finalKey, kind: "PLACE", athleteIds: ids });
@@ -73,11 +81,10 @@ export async function notifyCategory(categoryId: string, matchId?: string, event
             if (!current || current.slotAAthleteId !== match.slotAAthleteId || current.slotBAthleteId !== match.slotBAthleteId) return false;
             if (notice.kind === "RESULT") return current.status === "COMPLETED" && current.winnerAthleteId === match.winnerAthleteId;
             if (notice.kind === "CALLED") return current.status === "RUNNING" && current.matNumber === match.matNumber;
-            if (notice.kind === "READY" && anchor) {
-              if (current.matNumber !== match.matNumber) return false;
-              const fresh = await prisma.match.findMany({ where: { category: { eventId: category.eventId, mergedIntoId: null } } });
-              const currentAnchor = fresh.find(m => m.id === anchor.id);
-              return !!currentAnchor && selectNotices(fresh, currentAnchor, "queue").some(n => n.matchId === match.id);
+            if (notice.kind === "READY") {
+              if (current.status !== "PENDING" || current.matNumber !== match.matNumber) return false;
+              const mat = await prisma.mat.findFirst({ where: { eventId: category.eventId, number: match.matNumber! } });
+              return mat?.queueSecondMatchId === match.id;
             }
             if (notice.kind === "PLACE") {
               const freshCategory = await prisma.category.findUnique({ where: { id: categoryId }, include: { matches: { include: { result: true } } } });

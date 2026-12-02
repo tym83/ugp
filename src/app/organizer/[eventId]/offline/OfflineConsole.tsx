@@ -1,5 +1,4 @@
 "use client";
-import CallButton from "@/components/telegram/CallButton";
 
 import { queueTexts } from "@/lib/matQueue/texts";
 
@@ -423,7 +422,6 @@ function CategoryBracket({
               отменить
             </button>
           )}
-          {playable && <CallButton key={`${m.id}:${m.status}`} matchId={m.id} called={m.status === "RUNNING"} disabled={m.mat == null} />}
           {playable && (
             <button onClick={() => setOpenId(openId === m.id ? null : m.id)} className="ml-auto rounded bg-blue-600 px-2 py-0.5 text-white">
               {openId === m.id ? "закрыть" : "результат"}

@@ -57,7 +57,7 @@ import { onMatQueueEvent } from "@/lib/domain/matQueue";
 
 const unsubscribe = onMatQueueEvent(async event => {
   // event: { type: "second" | "called", eventId, matNumber, matchId }
-  // Resolve recipients and enqueue a notification in the future integration.
+  // Resolve recipients and enqueue a notification.
 });
 // Call unsubscribe() on teardown (especially in tests).
 ```
@@ -69,9 +69,10 @@ recalculation does not re-emit it. Re-entering second position is a new transiti
 `called` is emitted after a successful call. Call retries with stale revisions do
 not emit twice. All callbacks run after commit; exceptions are isolated using
 `Promise.allSettled`. This is a process-local, best-effort hook, not a durable event
-bus: process failure between commit and dispatch can lose notifications. A future
-Telegram feature requiring guaranteed delivery should persist an outbox within the
-transaction and deduplicate deliveries. No Telegram credentials are required here.
+bus: process failure between commit and dispatch can lose notifications. The Telegram subscriber is registered by `src/lib/matQueue/events.ts`; server
+mutations dispatch through that module. See [Telegram delivery guarantees](telegram.md):
+delivery is best-effort with deduplicated attempts. Guaranteed delivery would require
+a transactional outbox. Queue operations work without Telegram credentials.
 
 ## Additive schema
 

@@ -1,26 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { finalPlaces, queueFor, selectNotices, type Bout } from "./selection";
+import { finalPlaces, selectNotices, type Bout } from "./selection";
 const bout = (id: string, position: number, patch: Partial<Bout> = {}): Bout => ({ id, categoryId: "cat", status: "PENDING", matNumber: 1, orderOnMat: null, roundNumber: 1, positionInRound: position, isBronzeMatch: false, slotAAthleteId: `${id}a`, slotBAthleteId: `${id}b`, winnerAthleteId: null, ...patch });
 describe("notification selection", () => {
-  it("selects the second pending pair, excluding running, BYE, unresolved, completed and other mats/categories", () => {
-    const anchor = bout("running", 1, { status: "RUNNING" });
-    const matches = [anchor, bout("next", 2), bout("ready", 3), bout("bye", 0, { slotBAthleteId: null }), bout("done", 0, { status: "COMPLETED" }), bout("other", 0, { matNumber: 2 }), bout("foreign", 0, { categoryId: "foreign" })];
-    expect(selectNotices(matches, anchor, "call")).toEqual([
-      { matchId: "running", kind: "CALLED", athleteIds: ["runninga", "runningb"] },
-      { matchId: "ready", kind: "READY", athleteIds: ["readya", "readyb"] },
-    ]);
-  });
-  it("uses explicit mat order across categories only when available", () => {
-    const anchor = bout("running", 1, { status: "RUNNING", orderOnMat: 1 });
-    const matches = [bout("later", 1, { orderOnMat: 3, categoryId: "other" }), bout("first", 9, { orderOnMat: 2 }), bout("unordered", 0)];
-    expect(queueFor(matches, anchor).map(m => m.id)).toEqual(["first", "later"]);
-    expect(queueFor(matches, { ...anchor, matNumber: null })).toEqual([]);
+  it("uses the exact second match supplied by the queue, without selecting another pair", () => {
+    const second = bout("second", 2, { categoryId: "other" });
+    expect(selectNotices(second, "second")).toEqual([{ matchId: "second", kind: "READY", athleteIds: ["seconda", "secondb"] }]);
+    expect(selectNotices({ ...second, slotBAthleteId: null }, "second")).toEqual([]);
+    expect(selectNotices({ ...second, status: "RUNNING" }, "second")).toEqual([]);
   });
   it("notifies both result subscribers, never emits a call for a completed match or a result for a BYE", () => {
     const done = bout("done", 1, { status: "COMPLETED", winnerAthleteId: "donea" });
-    expect(selectNotices([done], done, "result")[0].athleteIds).toEqual(["donea", "doneb"]);
-    expect(selectNotices([done], done, "call")).toEqual([]);
-    expect(selectNotices([], { ...done, slotBAthleteId: null }, "result")).toEqual([]);
+    expect(selectNotices(done, "result")[0].athleteIds).toEqual(["donea", "doneb"]);
+    expect(selectNotices(done, "called")).toEqual([]);
+    expect(selectNotices({ ...done, slotBAthleteId: null }, "result")).toEqual([]);
   });
   it("waits for bronze completion before final placements", () => {
     const final = { ...bout("final", 1, { status: "COMPLETED", winnerAthleteId: "a" }), roundNumber: 2, slotAAthleteId: "a", slotBAthleteId: "b", loserAthleteId: "b", isRoundRobin: false };
