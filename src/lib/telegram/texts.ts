@@ -1,12 +1,12 @@
 export const texts = {
   subscribe: "Получать уведомления в Telegram",
   subscribeAll: "Telegram: все мои спортсмены",
-  callOnlineOnly: "Вызов на ковёр требует интернета; офлайн-вызовы не сохраняются.",
+  callOnlineOnly: "Вызов на ковёр работает только при подключении к интернету.",
   call: "Вызвать на ковёр",
   called: "Вызван на ковёр",
   calling: "Вызываем…",
   callFailed: "Не удалось вызвать. Проверьте сеть и назначение ковра.",
-  unavailable: "Матч не готов к вызову или ковёр не назначен",
+  unavailable: "Схватка ещё не готова к вызову или ковёр не назначен",
   forbidden: "Нет доступа к этому ковру",
   invalidToken: "Ссылка недействительна. Откройте новую ссылку на странице участника.",
   help: "Откройте ссылку Telegram на странице участника. /list — подписки, /stop — отключить все.",
@@ -23,7 +23,7 @@ export const texts = {
   loss: "Поражение",
   finished: "Категория завершена",
   next: (mat: number | null, opponent: string) => `Следующая схватка: ковёр ${mat ?? "уточняется"}, соперник: ${opponent}.`,
-  place: (place: number | null) => place ? `Итоговое место: ${place}.` : "Призовое место не занято.",
+  place: (place: number | null) => place ? `Итоговое место: ${place}.` : "Без призового места.",
   bout: (athlete: string, category: string, mat: number | null, opponent: string, club: string) =>
     `${athlete}\n${category}\nКовёр: ${mat ?? "уточняется"}\nСоперник: ${opponent} (${club})`,
 };
