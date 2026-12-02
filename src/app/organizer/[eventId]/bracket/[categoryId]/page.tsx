@@ -1,3 +1,5 @@
+import { dominantClubs } from "@/lib/domain/bracket";
+import { seedingTexts } from "@/lib/seeding/texts";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth/session";
 import { findBracketConflicts } from "@/app/organizer-actions";
@@ -96,6 +98,7 @@ export default async function CategoryRosterPage({
           <Link href={`/category/${category.slug ?? catId}`} className="text-blue-600">публичная сетка</Link>
         </p>
       </div>
+      {dominantClubs(category.registrations.filter(r => inBracket(r.status)).map(r => ({ id: r.athleteId, clubId: r.athlete.clubId }))).length > 0 && <p role="alert" className="rounded bg-amber-100 p-3 text-amber-900">{seedingTexts.separationWarning}</p>}
       <RosterPanel
         categoryId={catId}
         hasBracket={hasBracket}

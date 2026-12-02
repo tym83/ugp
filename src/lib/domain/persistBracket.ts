@@ -24,10 +24,10 @@ export async function buildBracketForCategory(categoryId: string, opts: { force?
     orderBy: { seed: "asc" },
   });
 
-  const participants: Participant[] = regs.map((r, i) => ({
+  const participants: Participant[] = regs.map((r) => ({
     id: r.athleteId,
     clubId: r.athlete.clubId,
-    seed: r.seed ?? i + 1,
+    seed: r.seed ?? undefined,
   }));
 
   const bracketType = bracketTypeForEntrants(participants.length);
