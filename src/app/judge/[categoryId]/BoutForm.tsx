@@ -16,15 +16,9 @@ type Props = {
 };
 
 /** Кнопка подтверждения + индикатор статуса отправки (useFormStatus живёт внутри <form>). */
-function ConfirmButton({ online, onSynced }: { online: boolean; onSynced: () => void }) {
+function ConfirmButton({ online }: { online: boolean }) {
   const { pending } = useFormStatus();
 
-  // pending переходит true→false после успешного action → значит синхронизировано
-  const [wasPending, setWasPending] = useState(false);
-  useEffect(() => {
-    if (pending) setWasPending(true);
-    else if (wasPending) { setWasPending(false); onSynced(); }
-  }, [pending, wasPending, onSynced]);
 
   return (
     <button
@@ -68,7 +62,7 @@ export default function BoutForm({ matchId, categoryId, cmid, aId, bId, aName, b
   }, [overtime, penA, penB, aId, bId]);
 
   return (
-    <form action={submitResultAction} className="rounded-lg border p-3">
+    <form action={async formData => { await submitResultAction(formData); setSynced(true); setConfirming(false); }} className="rounded-lg border p-3">
       <input type="hidden" name="matchId" value={matchId} />
       <input type="hidden" name="categoryId" value={categoryId} />
       {/* clientMutationId делает повтор отправки идемпотентным — можно безопасно ретраить после потери сети */}
@@ -128,7 +122,7 @@ export default function BoutForm({ matchId, categoryId, cmid, aId, bId, aName, b
         ) : (
           <>
             <span className="text-sm font-semibold">Победил {winnerName}?</span>
-            <ConfirmButton online={online} onSynced={() => { setSynced(true); setConfirming(false); }} />
+            <ConfirmButton online={online} />
             <button type="button" onClick={() => setConfirming(false)} className="rounded border px-3 py-2 text-sm">Отмена</button>
           </>
         )}
