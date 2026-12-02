@@ -1,3 +1,4 @@
+import SubscribeLink from "@/components/telegram/SubscribeLink";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { headers } from "next/headers";
@@ -19,6 +20,7 @@ export default async function CoachPage() {
 
   // После закрытия регистрации кабинет остаётся: список и правка анкет подопечных, без новой заявки.
   const event =
+    (await prisma.event.findFirst({ where: { status: "LIVE" }, orderBy: { date: "desc" } })) ??
     (await prisma.event.findFirst({ where: { status: "REG_OPEN" }, orderBy: { date: "asc" } })) ??
     (await prisma.event.findFirst({ where: { status: "REG_CLOSED" }, orderBy: { date: "asc" } }));
   if (!event) return <main className="p-8">Нет открытых событий.</main>;
@@ -67,6 +69,8 @@ export default async function CoachPage() {
       </div>
       <p className="text-sm text-gray-500">Событие: {event.name}</p>
 
+      <SubscribeLink coachId={user.id} />
+
       {regOpen ? (
         <>
           <section className="mt-6">
@@ -102,6 +106,7 @@ export default async function CoachPage() {
               <tr key={e.id} className={e.paidToCoach ? "" : "bg-amber-50"}>
                 <td className="border px-2 py-1">
                   {e.athlete.fullName}
+                  <SubscribeLink athleteId={e.athleteId} />
                   <Link href={`/participant/${e.athlete.id}/edit?next=/coach`} className="ml-2 text-xs text-blue-600">изменить</Link>
                 </td>
                 <td className="border px-2 py-1 text-center">{e.disciplines}</td>

@@ -1,3 +1,4 @@
+import SubscribeLink from "@/components/telegram/SubscribeLink";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
@@ -46,6 +47,7 @@ export default async function EditParticipantPage({
     <main className="mx-auto max-w-lg p-8">
       <Link href={next} className="text-sm text-blue-600">← назад</Link>
       <h1 className="text-2xl font-bold mt-2 mb-4">Анкета участника</h1>
+      <SubscribeLink athleteId={athlete.id} />
       <EditParticipantForm data={data} canSeePhone={access.canEditPhone} next={next} />
     </main>
   );

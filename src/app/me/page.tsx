@@ -1,3 +1,4 @@
+import SubscribeLink from "@/components/telegram/SubscribeLink";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import Link from "next/link";
@@ -128,6 +129,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
     <main className="mx-auto max-w-lg px-4 py-6 sm:p-8">
       <h1 className="text-2xl font-bold mb-1">Мой кабинет</h1>
       <p className="text-sm text-gray-500 mb-6 break-words">{list.map((a) => a.fullName).join(", ")}</p>
+
+      {list.map(a => <div key={a.id}><span className="text-sm">{a.fullName}</span><SubscribeLink athleteId={a.id} /></div>)}
 
       {via === "user" && (
         <section className="mb-8">
