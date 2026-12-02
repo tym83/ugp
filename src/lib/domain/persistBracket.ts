@@ -1,5 +1,6 @@
+import { emitMatQueueEvents } from "../matQueue/events";
 import { lockCategoryQueue, recomputeCategoryQueue } from "./persistMatQueue";
-import { emitMatQueueEvents, type MatQueueEvent } from "./matQueue";
+import { type MatQueueEvent } from "./matQueue";
 import { prisma } from "@/lib/prisma";
 import { IN_BRACKET } from "./bracketStatus";
 import type { Prisma } from "@prisma/client";

@@ -1,3 +1,4 @@
+import SubscribeLink from "@/components/telegram/SubscribeLink";
 import RoundRobinStandings from "@/components/RoundRobinStandings";
 import BracketViewer from "@/components/BracketViewer";
 import { parsePlacesOverride } from "@/lib/domain/roundRobin";
@@ -134,6 +135,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         <ol className="ml-6 list-decimal text-sm">
           {regs.map((r) => (
             <li key={r.id} className={highlightClass(r.athleteId)} id={!firstMatch && r.athleteId === highlightedAthleteId ? `a-${highlightedAthleteId}` : undefined}>{maskName(r.athlete.fullName, isMinor(r.athlete.birthDate))} <span className="text-[#8a8378]">({r.athlete.club?.name ?? "—"}, {r.actualWeight ?? r.declaredWeight} кг)</span>
+              <SubscribeLink athleteId={r.athleteId} />
               <span className={"ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold " + (r.entry?.paid ? "bg-green-500/20 text-green-400" : "bg-amber-500/20 text-amber-400")}>{r.entry?.paid ? "оплачено" : "не оплачено"}</span>
             </li>
           ))}

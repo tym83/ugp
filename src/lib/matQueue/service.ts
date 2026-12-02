@@ -1,7 +1,8 @@
+import { emitMatQueueEvents } from "./events";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { appendAudit } from "@/lib/domain/audit";
-import { emitMatQueueEvents, restRemainingMs, type MatQueueEvent } from "@/lib/domain/matQueue";
+import { restRemainingMs, type MatQueueEvent } from "@/lib/domain/matQueue";
 import { lockMatQueue, recomputeMatQueue } from "@/lib/domain/persistMatQueue";
 import { queueTexts as t } from "./texts";
 

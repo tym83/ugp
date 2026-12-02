@@ -350,3 +350,33 @@ model AuditLog {
 
   @@index([entity, entityId])
 }
+
+// Athlete subscriptions deliberately survive bracket regeneration.
+model TelegramSubscription {
+  id        String   @id @default(cuid())
+  athleteId String
+  chatId    String
+  createdAt DateTime @default(now())
+
+  @@unique([athleteId, chatId])
+  @@index([chatId])
+}
+
+// A claim is inserted before sending; sentAt is filled only after Telegram confirms.
+// No Match foreign key: rebuilding a bracket must not erase delivery history.
+model NotificationLog {
+  id        String   @id @default(cuid())
+  matchId   String
+  chatId    String
+  kind      String
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@unique([matchId, chatId, kind])
+}
+
+// Monotonic per-chat update IDs prevent webhook retries from replaying /start after /stop.
+model TelegramChat {
+  chatId       String @id
+  lastUpdateId Int
+}

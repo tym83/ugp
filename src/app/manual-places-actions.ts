@@ -1,5 +1,6 @@
 "use server";
 
+import { scheduleNotifications } from "../lib/telegram/schedule";
 import { prisma } from "@/lib/prisma";
 import { requireEventRole } from "@/lib/auth/session";
 import { appendAudit } from "@/lib/domain/audit";
@@ -25,5 +26,6 @@ export async function setManualPlaces(categoryId: string, athleteIds: string[]) 
     revalidatePath(`/category/${id}`);
     revalidatePath(`/judge/${id}`);
   }
+  scheduleNotifications(categoryId);
   revalidatePath(`/standings/${category.eventId}`);
 }
