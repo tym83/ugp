@@ -12,6 +12,8 @@ export type SnapMatch = {
   bronze: boolean;
   rr: boolean;
   mat: number | null;
+  orderOnMat?: number | null;
+  scheduledAt?: string | null;
   status: string;
   a: string | null;
   b: string | null;

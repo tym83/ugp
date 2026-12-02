@@ -1,3 +1,6 @@
+import { queueTexts } from "../matQueue/texts";
+import { lockCategoryQueue, recomputeCategoryQueue } from "./persistMatQueue";
+import { emitMatQueueEvents, type MatQueueEvent } from "./matQueue";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { appendAudit } from "./audit";
@@ -30,8 +33,10 @@ export async function submitResult(input: SubmitResultInput) {
   if (!inA && !inB) throw new Error("Победитель не участник этого матча");
   const loserAthleteId = inA ? match.slotBAthleteId : match.slotAAthleteId;
 
+  const queueEvents: MatQueueEvent[] = [];
   try {
     await prisma.$transaction(async (tx) => {
+      await lockCategoryQueue(tx, match.categoryId);
       // optimistic lock: обновляем только если версия не изменилась
       const upd = await tx.match.updateMany({
         where: { id: match.id, version: match.version, status: { not: "COMPLETED" } },
@@ -70,7 +75,8 @@ export async function submitResult(input: SubmitResultInput) {
 
       // продвижение победителя (и проигравшего в бронзу) — в той же транзакции
       await advanceWinner(tx, match.id);
-    });
+      queueEvents.push(...await recomputeCategoryQueue(tx, match.categoryId));
+    }, { timeout: 30000 });
   } catch (err) {
     // гонка одинакового clientMutationId: уникальный конфликт → трактуем как идемпотентный успех
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -80,6 +86,7 @@ export async function submitResult(input: SubmitResultInput) {
     throw err;
   }
 
+  await emitMatQueueEvents(queueEvents);
   return { ok: true, idempotent: false };
 }
 
@@ -124,10 +131,14 @@ export async function correctResult(input: CorrectResultInput) {
     score: [match.result.scoreA, match.result.scoreB],
   };
 
+  const queueEvents: MatQueueEvent[] = [];
   await prisma.$transaction(async (tx) => {
+    await lockCategoryQueue(tx, match.categoryId);
+    const activeDependent = await tx.match.findFirst({ where: { OR: [{ slotAFromMatchId: match.id }, { slotBFromMatchId: match.id }], status: { in: ["RUNNING", "COMPLETED"] } } });
+    if (activeDependent) throw new Error(queueTexts.startedDependent);
     await tx.category.update({ where: { id: match.categoryId }, data: { placesOverride: null } });
     await tx.match.update({
-      where: { id: match.id },
+      where: { id: match.id, version: match.version },
       data: {
         winnerAthleteId: input.winnerAthleteId,
         loserAthleteId: newLoserId ?? undefined,
@@ -155,22 +166,26 @@ export async function correctResult(input: CorrectResultInput) {
     });
     // пере-продвижение в зависимые (все PENDING — проверено выше)
     await advanceWinner(tx, match.id);
-  });
+    queueEvents.push(...await recomputeCategoryQueue(tx, match.categoryId));
+  }, { timeout: 30000 });
+  await emitMatQueueEvents(queueEvents);
 
   return { ok: true };
 }
 
 /** Undo a recorded bout atomically, including advancement and audit history. */
 export async function undoResult(input: { matchId: string; actorUserId: string; reason?: string }) {
+  const queueEvents: MatQueueEvent[] = [];
   await prisma.$transaction(async (tx) => {
     const match = await tx.match.findUnique({ where: { id: input.matchId }, include: { result: true } });
     if (!match || match.status !== "COMPLETED" || !match.result) throw new Error("Нечего отменять");
 
+    await lockCategoryQueue(tx, match.categoryId);
     const dependents = await tx.match.findMany({
       where: { OR: [{ slotAFromMatchId: match.id }, { slotBFromMatchId: match.id }] },
       include: { result: true },
     });
-    const played = dependents.find((d) => d.status === "COMPLETED" && d.result);
+    const played = dependents.find((d) => d.status === "RUNNING" || (d.status === "COMPLETED" && d.result));
     if (played) {
       const label = `Круг ${played.roundNumber}, схватка ${played.positionInRound}${played.isBronzeMatch ? " (за 3-е место)" : ""}`;
       throw new Error(`Сначала отмените результат схватки «${label}», куда ушёл победитель`);
@@ -208,6 +223,8 @@ export async function undoResult(input: { matchId: string; actorUserId: string; 
       },
       after: { reason: input.reason ?? null },
     });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    queueEvents.push(...await recomputeCategoryQueue(tx, match.categoryId));
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 });
+  await emitMatQueueEvents(queueEvents);
   return { ok: true };
 }

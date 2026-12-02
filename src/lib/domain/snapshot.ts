@@ -62,6 +62,8 @@ export async function buildEventSnapshot(eventId: string, opts?: { categoryId?: 
         bronze: m.isBronzeMatch,
         rr: m.isRoundRobin,
         mat: m.matNumber,
+        orderOnMat: m.orderOnMat,
+        scheduledAt: m.scheduledAt?.toISOString() ?? null,
         status: m.status,
         a: m.slotAAthleteId,
         b: m.slotBAthleteId,

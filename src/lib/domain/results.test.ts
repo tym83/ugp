@@ -8,6 +8,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
     result: { delete: mocks.remove },
   }),
 } }));
+vi.mock("./persistMatQueue", () => ({ recomputeCategoryQueue: vi.fn().mockResolvedValue([]), lockCategoryQueue: vi.fn() }));
 vi.mock("./audit", () => ({ appendAudit: mocks.audit }));
 vi.mock("./persistBracket", () => ({ advanceWinner: vi.fn() }));
 
