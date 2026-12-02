@@ -1,4 +1,5 @@
 import { queueTexts } from "@/lib/matQueue/texts";
+import CertificateLinks from "./CertificateLinks";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole, seesFinance } from "@/lib/auth/session";
 import { levelLabel } from "@/lib/domain/levelLabel";
@@ -30,6 +31,7 @@ export default async function OrganizerConsole({ params }: { params: Promise<{ e
   const event = await prisma.event.findFirst({ where: { OR: [{ slug: eventParam }, { id: eventParam }] } });
   if (!event) return <main className="p-8">Событие не найдено</main>;
   const eventId = event.id; // дальше работаем с реальным id (queries/actions/revalidate)
+  const canPrintCertificates = user.memberships.some((m) => m.role === "ADMIN" || (m.role === "ORGANIZER" && (m.scope === "PLATFORM" || m.eventId === eventId)));
   const showMoney = seesFinance(user, eventId);
 
   const categories = await prisma.category.findMany({
@@ -126,6 +128,7 @@ export default async function OrganizerConsole({ params }: { params: Promise<{ e
           <a href={`/organizer/${event.slug ?? eventId}/offline`} className="oc-btn">Сетки без интернета →</a>
           <a href={`/api/offline/entries?eventId=${eventId}`} className="oc-btn oc-btn-success">Список в Excel</a>
           <a href={`/api/offline/xlsx?eventId=${eventId}`} className="oc-btn oc-btn-success">Сетки в Excel</a>
+          {canPrintCertificates && <CertificateLinks eventId={eventId} />}
           <LockButton eventId={eventId} locked={locked} />
         </div>
       </div>
@@ -298,6 +301,7 @@ export default async function OrganizerConsole({ params }: { params: Promise<{ e
                   {c._count.matches > 0 && <span className="oc-chip oc-chip-green">сетка есть</span>}
                 </div>
                 <div className="flex items-center gap-2">
+                  {canPrintCertificates && <CertificateLinks eventId={eventId} categoryId={c.id} />}
                   <MatSelect categoryId={c.id} mat={c.matNumber} matsCount={event.matsCount} />
                   <Link
                     href={`/organizer/${event.slug ?? eventId}/bracket/${c.slug ?? c.id}`}

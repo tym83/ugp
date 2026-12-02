@@ -39,6 +39,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Emit a self-contained server bundle (.next/standalone/server.js) for Docker.
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/api/certificates": ["./public/fonts/certificates/*", "./public/brand/logo-cover.png", "./public/brand/concrete-dark.jpg"],
+  },
 
   // Caddy compresses responses; compressing here as well double-encodes streamed pages and
   // intermittently stalls them (Gzip "drain" listener leak in the logs).
