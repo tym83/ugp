@@ -1,5 +1,6 @@
 import MatNext from "@/components/MatNext";
 import QueueRefresh from "@/components/QueueRefresh";
+import CallButton from "@/components/telegram/CallButton";
 import { prisma } from "@/lib/prisma";
 import CompletedBoutForm from "./CompletedBoutForm";
 import { getCurrentUser, hasRole } from "@/lib/auth/session";
@@ -62,8 +63,9 @@ export default async function JudgePage({ params }: { params: Promise<{ category
       <h2 className="font-semibold mb-2">Готовы к вводу ({ready.length})</h2>
       <div className="space-y-4">
         {ready.map((m) => (
+          <div key={m.id}>
+          <CallButton matchId={m.id} called={m.status === "RUNNING"} disabled={m.matNumber == null} />
           <BoutForm
-            key={m.id}
             matchId={m.id}
             categoryId={catId}
             cmid={randomUUID()}
@@ -74,6 +76,7 @@ export default async function JudgePage({ params }: { params: Promise<{ category
             roundLabel={`Круг ${m.roundNumber}${m.isBronzeMatch ? " · за 3-е" : ""}`}
             winTypes={WIN_TYPES}
           />
+          </div>
         ))}
         {ready.length === 0 && <p className="text-sm text-gray-500">Нет матчей, готовых к вводу (сгенерируйте сетку / ждите предыдущих).</p>}
       </div>

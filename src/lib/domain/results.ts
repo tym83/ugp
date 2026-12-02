@@ -1,6 +1,7 @@
 import { queueTexts } from "../matQueue/texts";
 import { lockCategoryQueue, recomputeCategoryQueue } from "./persistMatQueue";
 import { emitMatQueueEvents, type MatQueueEvent } from "./matQueue";
+import { scheduleNotifications } from "../telegram/schedule";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { appendAudit } from "./audit";
@@ -87,6 +88,7 @@ export async function submitResult(input: SubmitResultInput) {
   }
 
   await emitMatQueueEvents(queueEvents);
+  scheduleNotifications(match.categoryId, match.id, "result");
   return { ok: true, idempotent: false };
 }
 

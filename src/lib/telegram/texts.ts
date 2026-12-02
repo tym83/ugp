@@ -22,7 +22,6 @@ export const texts = {
   win: "Победа",
   loss: "Поражение",
   finished: "Категория завершена",
-  nextPending: "Следующая схватка пока не назначена.",
   next: (mat: number | null, opponent: string) => `Следующая схватка: ковёр ${mat ?? "уточняется"}, соперник: ${opponent}.`,
   place: (place: number | null) => place ? `Итоговое место: ${place}.` : "Призовое место не занято.",
   bout: (athlete: string, category: string, mat: number | null, opponent: string, club: string) =>

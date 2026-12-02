@@ -1,3 +1,4 @@
+import { texts as telegramTexts } from "@/lib/telegram/texts";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/lib/auth/session";
 import OfflineConsole from "./OfflineConsole";
@@ -18,6 +19,7 @@ export default async function OfflineConsolePage({ params }: { params: Promise<{
         Откройте страницу один раз с интернетом. Дальше результаты сохраняются на этом устройстве, сетка двигается сразу,
         а на сайт всё уходит само, как только появится связь.
       </p>
+      <p className="mb-3 text-sm text-gray-500">{telegramTexts.callOnlineOnly}</p>
       <OfflineConsole eventId={event.id} eventName={event.name} />
     </main>
   );
